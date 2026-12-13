@@ -1,0 +1,16 @@
+Model,Metric,Without enrollment,With enrollment,Change
+Logistic regression,PR-AUC,0.2269,0.4667,0.2399
+Logistic regression,ROC-AUC,0.705,0.8067,0.1016
+Logistic regression,Recall@top20%,0.4236,0.6167,0.1932
+Linear SVM,PR-AUC,0.228,0.4684,0.2404
+Linear SVM,ROC-AUC,0.7066,0.8056,0.099
+Linear SVM,Recall@top20%,0.4255,0.6165,0.1909
+RBF SVM,PR-AUC,0.2181,0.4449,0.2268
+RBF SVM,ROC-AUC,0.7019,0.8061,0.1042
+RBF SVM,Recall@top20%,0.4149,0.6068,0.1919
+Random forest,PR-AUC,0.2446,0.4807,0.2361
+Random forest,ROC-AUC,0.7158,0.8156,0.0998
+Random forest,Recall@top20%,0.4392,0.6188,0.1796
+DNN (MLP),PR-AUC,0.2371,0.4888,0.2518
+DNN (MLP),ROC-AUC,0.7199,0.8197,0.0998
+DNN (MLP),Recall@top20%,0.4371,0.6243,0.1872

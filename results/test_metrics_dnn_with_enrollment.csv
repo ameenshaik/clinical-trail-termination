@@ -1,0 +1,2 @@
+model,pr_auc,roc_auc,f1,balanced_accuracy,precision,recall,recall_at_top20,threshold,cv_pr_auc,best_params,train_rows,best_epoch,minutes
+dnn,0.4888058300548028,0.8196812872795065,0.4685126194560157,0.6803707108935536,0.5647892871209137,0.40027913468248427,0.624284717376134,0.2637864351272583,0.4831772979312425,"{'hidden': [128, 64], 'lr': 0.001, 'dropout': 0.5, 'batch_size': 128, 'class_weight': None}",123974,12,7.090734767913818

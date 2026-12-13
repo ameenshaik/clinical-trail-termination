@@ -1,0 +1,16 @@
+feature,importance
+count__criteria_length,0.01703774769424145
+count__n_sites,0.007580652247910204
+cat__phase_PHASE1/PHASE2,0.0069400265330869975
+num__min_age_years,0.006865061459495715
+cat__is_fda_regulated_drug_FALSE,0.006020986780229183
+cat__is_fda_regulated_drug_TRUE,0.005815099015233934
+cat__healthy_volunteers_TRUE,0.005355127276564518
+count__n_countries,0.003906924667257348
+intervention_drug,0.003633486789231403
+count__n_conditions,0.0026971472143888973
+cat__healthy_volunteers_FALSE,0.0025895502914519697
+num__max_age_years,0.0023787916467281713
+cat__lead_sponsor_class_OTHER,0.002249470809789489
+cat__allocation_RANDOMIZED,0.0016002996924619206
+intervention_procedure,0.0014212384386719605
