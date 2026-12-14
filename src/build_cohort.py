@@ -17,7 +17,7 @@ Setup
   export AACT_USER="your_username"
   export AACT_PASSWORD="your_password"
   python build_cohort.py            # structured features only
-  python build_cohort.py --text     # also download brief-summary text
+  python build_cohort.py --text     # also download brief-summary text (not used yet)
 """
 
 import argparse
@@ -142,7 +142,9 @@ def age_to_years(value):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--text", action="store_true", help="also download brief-summary text")
+    ap.add_argument("--text", action="store_true",
+                    help="also download brief-summary text (stretch goal; not used by "
+                         "preprocess.py or any model yet)")
     ap.add_argument("--out", default="data/cohort.csv")
     args = ap.parse_args()
 

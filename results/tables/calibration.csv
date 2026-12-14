@@ -1,0 +1,6 @@
+model,brier,mean_predicted,observed_rate
+Logistic regression,0.0959,0.0853,0.1136
+Random forest,0.0943,0.104,0.1136
+Gradient boosting,0.0945,0.0932,0.1136
+DNN (MLP),0.1751,0.3656,0.1136
+Constant base rate (reference),0.1007,0.1136,0.1136

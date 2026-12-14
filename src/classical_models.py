@@ -7,6 +7,7 @@ Models
   linear_svm  Linear SVM on the full training set
   rbf_svm     RBF-kernel SVM on a stratified subsample (kernel SVMs are slow on big data)
   rf          Random forest
+  hgb         Histogram gradient boosting (scikit-learn)
 
 For each model
   1. Grid search over hyperparameters with stratified 5-fold CV on the TRAIN set,
@@ -37,7 +38,7 @@ import time
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict
 from sklearn.svm import SVC, LinearSVC
@@ -55,7 +56,8 @@ def model_specs(quick):
     specs = {
         "logreg": (
             LogisticRegression(solver="liblinear", max_iter=2000, random_state=SEED),
-            {"C": [0.001, 0.01, 0.1, 1, 10], "penalty": ["l1", "l2"], "class_weight": cw},
+            # l1_ratio=1 -> L1 penalty, l1_ratio=0 -> L2 penalty (newer scikit-learn API)
+            {"C": [0.001, 0.01, 0.1, 1, 10], "l1_ratio": [1.0, 0.0], "class_weight": cw},
         ),
         "linear_svm": (
             LinearSVC(dual="auto", max_iter=5000, random_state=SEED),
@@ -70,12 +72,18 @@ def model_specs(quick):
             {"n_estimators": [100, 300], "max_depth": [10, 20, None],
              "min_samples_leaf": [2], "class_weight": [None, "balanced_subsample"]},
         ),
+        "hgb": (
+            HistGradientBoostingClassifier(early_stopping=False, random_state=SEED),
+            {"learning_rate": [0.05, 0.1], "max_leaf_nodes": [31, 63],
+             "max_iter": [200, 400], "class_weight": cw},
+        ),
     }
     if quick:  # tiny grids for a fast end-to-end check
         specs["logreg"][1].update({"C": [0.1, 1]})
         specs["linear_svm"][1].update({"C": [0.1]})
         specs["rbf_svm"][1].update({"C": [1], "gamma": ["scale"]})
         specs["rf"][1].update({"n_estimators": [50], "max_depth": [10]})
+        specs["hgb"][1].update({"learning_rate": [0.1], "max_leaf_nodes": [31], "max_iter": [50]})
     return specs
 
 
@@ -103,7 +111,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/processed")
     ap.add_argument("--tag", default="", help="suffix for output files, e.g. _with_enrollment")
-    ap.add_argument("--models", nargs="+", default=["logreg", "linear_svm", "rbf_svm", "rf"])
+    ap.add_argument("--models", nargs="+", default=["logreg", "linear_svm", "rbf_svm", "rf", "hgb"])
     ap.add_argument("--quick", action="store_true", help="small grids + 20k-row subsample")
     args = ap.parse_args()
 
@@ -133,7 +141,7 @@ def main():
         search = GridSearchCV(
             estimator, grid, cv=cv, refit="pr_auc", return_train_score=False,
             scoring={"pr_auc": "average_precision", "roc_auc": "roc_auc"},
-            n_jobs=1 if name == "rf" else -1,   # rf already uses all cores itself
+            n_jobs=1 if name in ("rf", "hgb") else -1,   # these already use all cores
         )
         search.fit(Xtr, ytr)
 
@@ -153,7 +161,7 @@ def main():
         # Threshold from out-of-fold training scores (no test-set peeking).
         method = "predict_proba" if hasattr(best, "predict_proba") else "decision_function"
         oof = cross_val_predict(best, Xtr, ytr, cv=cv, method=method,
-                                n_jobs=1 if name == "rf" else -1)
+                                n_jobs=1 if name in ("rf", "hgb") else -1)
         oof = oof[:, 1] if oof.ndim == 2 else oof
         threshold = best_f1_threshold(ytr, oof)
 
@@ -183,7 +191,7 @@ def main():
     new[cols].to_csv(out, index=False)
     print("================ TEST RESULTS ================")
     print(new[cols[:8]].round(3).to_string(index=False))
-    print(f"\nSaved {out}") 
+    print(f"\nSaved {out}")
 
 
 if __name__ == "__main__":

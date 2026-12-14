@@ -3,7 +3,7 @@ CS 6140 Project - Predicting Early Termination of Clinical Trials
 Step 5: Final tables and figures for the report.
 
 Reads what the model scripts saved and produces:
-  results/tables/main_results.csv / .md     test metrics of all 5 models (no enrollment)
+  results/tables/main_results.csv / .md     test metrics of all 6 models (no enrollment)
   results/tables/leakage_ablation.csv / .md main vs. with-enrollment, per model
   results/figures/roc_pr_curves.png         ROC and precision-recall curves, all models
   results/figures/leakage_ablation.png      PR-AUC and ROC-AUC with vs. without enrollment
@@ -28,14 +28,16 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import precision_recall_curve, roc_curve
 
-MODELS = ["logreg", "linear_svm", "rbf_svm", "rf", "dnn"]
+MODELS = ["logreg", "linear_svm", "rbf_svm", "rf", "hgb", "dnn"]
 NAMES = {"logreg": "Logistic regression", "linear_svm": "Linear SVM",
-         "rbf_svm": "RBF SVM", "rf": "Random forest", "dnn": "DNN (MLP)"}
+         "rbf_svm": "RBF SVM", "rf": "Random forest", "hgb": "Gradient boosting",
+         "dnn": "DNN (MLP)"}
 # Validated categorical palette (fixed order, colorblind-checked); line styles
 # give a second, non-color cue.
 COLORS = {"logreg": "#257de0", "linear_svm": "#f47230", "rbf_svm": "#00b894",
-          "rf": "#f2a600", "dnn": "#ee7fac"}
-STYLES = {"logreg": "-", "linear_svm": "--", "rbf_svm": ":", "rf": "-.", "dnn": "-"}
+          "rf": "#f2a600", "dnn": "#ee7fac", "hgb": "#008a17"}
+STYLES = {"logreg": "-", "linear_svm": "--", "rbf_svm": ":", "rf": "-.",
+          "hgb": (0, (5, 1, 1, 1, 1, 1)), "dnn": "-"}
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 METRIC_COLS = ["pr_auc", "roc_auc", "f1", "balanced_accuracy", "precision", "recall",
                "recall_at_top20"]
@@ -183,13 +185,23 @@ def classical_param_curve(model, param):
     col = f"param_{param}"
     if col not in cv.columns:
         return None
-    cv[col] = cv[col].fillna("None").astype(str)
+    cv[col] = cv[col].astype(object).where(cv[col].notna(), "None").astype(str)
     best = cv.loc[cv.groupby(col)["mean_test_pr_auc"].idxmax()]
     try:  # numeric order when possible
         best = best.assign(_k=best[col].astype(float)).sort_values("_k")
     except ValueError:
         best = best.sort_values(col)
     return best[col].tolist(), best["mean_test_pr_auc"].to_numpy(), best["std_test_pr_auc"].to_numpy()
+
+
+def penalty_curve():
+    """L1 vs. L2 for logistic regression; reads old (penalty) or new (l1_ratio) CV files."""
+    r = classical_param_curve("logreg", "l1_ratio")
+    if r is not None:
+        labels, mean, std = r
+        labels = ["L1" if float(l) == 1.0 else "L2" if float(l) == 0.0 else l for l in labels]
+        return labels, mean, std
+    return classical_param_curve("logreg", "penalty")
 
 
 def dnn_param_curve(stage):
@@ -200,17 +212,19 @@ def dnn_param_curve(stage):
     s = cv[cv["stage"] == stage]
     if s.empty:
         return None
-    return s["value"].fillna("None").astype(str).tolist(), s["pr_auc"].to_numpy(), s["pr_auc_std"].to_numpy()
+    return s["value"].astype(object).where(s["value"].notna(), "None").astype(str).tolist(), s["pr_auc"].to_numpy(), s["pr_auc_std"].to_numpy()
 
 
 def fig_hyperparams(path):
     panels = [
         ("logreg", "C", "Logistic regression: C", classical_param_curve("logreg", "C")),
-        ("logreg", "penalty", "Logistic regression: penalty", classical_param_curve("logreg", "penalty")),
+        ("logreg", "l1_ratio", "Logistic regression: penalty", penalty_curve()),
         ("linear_svm", "C", "Linear SVM: C", classical_param_curve("linear_svm", "C")),
         ("rbf_svm", "C", "RBF SVM: C", classical_param_curve("rbf_svm", "C")),
         ("rf", "max_depth", "Random forest: max depth", classical_param_curve("rf", "max_depth")),
         ("rf", "class_weight", "Random forest: class weight", classical_param_curve("rf", "class_weight")),
+        ("hgb", "learning_rate", "Gradient boosting: learning rate", classical_param_curve("hgb", "learning_rate")),
+        ("hgb", "max_leaf_nodes", "Gradient boosting: max leaf nodes", classical_param_curve("hgb", "max_leaf_nodes")),
         ("dnn", "hidden", "DNN: hidden layers", dnn_param_curve("hidden")),
         ("dnn", "lr", "DNN: learning rate", dnn_param_curve("lr")),
         ("dnn", "dropout", "DNN: dropout", dnn_param_curve("dropout")),
@@ -268,7 +282,7 @@ def fig_importance(path, permutation, top=15):
         idx = rng.choice(len(d["y_test"]), size=min(15_000, len(d["y_test"])), replace=False)
         r = permutation_importance(rf, d["X_test"][idx], d["y_test"][idx],
                                    scoring="average_precision", n_repeats=3,
-                                   random_state=42, n_jobs=-1)
+                                   random_state=42, n_jobs=1)  # the forest itself already uses all cores
         imp, err = r.importances_mean, r.importances_std
         xlabel, kind = "Drop in test PR-AUC when shuffled", "permutation"
     else:
@@ -319,7 +333,7 @@ def main():
     if imp is not None:
         imp.to_csv(f"{tdir}/feature_importance.csv", index=False)
 
-    print("\nMAIN RESULTS (test set, no enrollment)")
+    print("\n================ MAIN RESULTS (test set, no enrollment) ================")
     print(main_m[METRIC_COLS].rename(index=NAMES, columns=METRIC_NAMES).round(3).to_string())
     if imp is not None:
         print("\nTop 5 features:", ", ".join(pretty_feature(f) for f in imp["feature"][:5]))

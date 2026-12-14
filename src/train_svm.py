@@ -15,6 +15,7 @@ Usage:
 import argparse
 import json
 import os
+import sys
 import time
 
 import matplotlib
@@ -29,6 +30,9 @@ from sklearn.metrics import (ConfusionMatrixDisplay, average_precision_score,
 from sklearn.model_selection import (GridSearchCV, StratifiedKFold, cross_val_predict,
                                      train_test_split)
 from sklearn.svm import SVC
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from metrics import best_f1_threshold  # noqa: E402  (same threshold rule as every model)
 
 SEED = 42
 TUNE_SIZE = 10000
@@ -55,12 +59,6 @@ def metrics_at(y, score, threshold):
         "precision": precision_score(y, pred, zero_division=0),
         "recall": recall_score(y, pred),
     }
-
-
-def best_f1_threshold(y, score):
-    prec, rec, thr = precision_recall_curve(y, score)
-    f1 = 2 * prec * rec / np.maximum(prec + rec, 1e-12)
-    return thr[np.argmax(f1[:-1])]
 
 
 def setting_name(p):
